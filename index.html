@@ -36,6 +36,10 @@ input{text-align:center}
 .chips{display:flex;gap:6px;margin-bottom:8px}.chips button{flex:1 1 auto;min-height:36px;padding:0 6px;font-size:12px;border-radius:18px;color:var(--m);white-space:nowrap}
 .chips .act{background:#10B98133;color:var(--g);box-shadow:inset 0 0 0 1px var(--g)}
 .set input{padding:0 2px}
+.skip{opacity:.5;border:1px dashed var(--m)}
+.over{position:fixed;inset:0;z-index:20;background:#000d;padding:calc(env(safe-area-inset-top) + 20px) 16px}
+.toast{position:fixed;left:14px;right:14px;bottom:calc(90px + env(safe-area-inset-bottom));z-index:21;background:var(--g);color:#000;padding:14px;border-radius:14px;font-weight:600;text-align:center}
+textarea{width:100%;height:180px;background:var(--c2);color:inherit;border:0;border-radius:12px;padding:10px;font:16px monospace}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#000;border-top:1px solid #222;padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:9}
 nav button{flex:1;background:none;font-size:12px;color:var(--m);padding:0}nav .on{color:var(--g);background:var(--c)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.grid .card{margin:0}.grid b{display:block;font-size:24px;margin:4px 0}
@@ -79,8 +83,8 @@ const fmt=v=>{if(v==null)return'';const s=Math.round(v);return Math.floor(s/60)+
 const parseT=v=>{v=String(v).trim().replace(/[.,]/g,':');if(!v)return null;const[a,b]=v.split(':');const n=b===undefined?Math.floor(a/100)*60+a%100:a*60+ +b;return n>0?n:null};
 const copy=s=>({kg:s.kg,r:s.r,m:s.m,z:s.z,d:false});
 const show=(e,s)=>{const v=on(e,s);return[v.kg!=null&&de(v.kg,2)+' kg',v.r!=null&&de(v.r,0)+' Reps',v.m!=null&&de(v.m,0)+' m',v.z!=null&&fmt(v.z)+' min'].filter(Boolean).join(' · ')||'–'};
-const status=()=>{const a=(day().ex||[]).flatMap(e=>e.sets);return `${a.filter(s=>s.d).length} von ${a.length} Sätzen bestätigt`};
-let S={goal:2500,days:{},splits:[],custom:{},types:{},chips:{}};
+const status=()=>{const a=(day().ex||[]).filter(e=>!e.skip).flatMap(e=>e.sets);return `${a.filter(s=>s.d).length} von ${a.length} Sätzen bestätigt`};
+let S={goal:2500,days:{},splits:[],custom:{},types:{},chips:{},hidden:[]};
 try{Object.assign(S,JSON.parse(localStorage.getItem('healthlift'))||{})}catch(e){}
 const save=()=>{try{localStorage.setItem('healthlift',JSON.stringify(S))}catch(e){alert('Speichern fehlgeschlagen. Bitte Backup exportieren.')}};
 let tab=0,mode='',dist=0,cur=iso(new Date()),today=cur,range=30,month=cur.slice(0,7),chartEx='';
@@ -114,8 +118,8 @@ function vLog(){
  if(d.status==='rest')return h+'<div class="card">Dieser Tag ist als Restday markiert.</div><button class="pg wide" data-a="status" data-v="train">Training für diesen Tag starten</button>';
  const ex=d.ex||[];
  const pills=[...Object.keys(SHORT),...S.splits].map(s=>`<button class="${d.split===s?'pg':''}" data-a="split" data-v="${esc(s)}">${esc(s)}</button>`).join('');
- const lib=[...new Set([...(LIB[d.split]||ALL),...(S.custom[d.split||'Individuell']||[])])];
- return h+(ex.length?`<div class="card stat"><b id="stat">${status()}</b><div class="mut">Nur bestätigte (grüne) Sätze zählen in der Analyse.</div></div><button class="pg wide" data-a="all">Alle Sätze wie beim letzten Mal bestätigen</button>`:'')+
+ const lib=[...new Set([...(LIB[d.split]||ALL),...(S.custom[d.split||'Individuell']||[])])].filter(n=>!S.hidden.includes(n));
+ return h+(d.split==='Hyrox'?'<button class="pb wide" data-a="hyrox">📋 Aus Hyrox-App einfügen</button>':'')+(ex.length?`<div class="card stat"><b id="stat">${status()}</b><div class="mut">Nur bestätigte (grüne) Sätze zählen in der Analyse.</div></div><button class="pg wide" data-a="all">Alle Sätze wie beim letzten Mal bestätigen</button>`:'')+
  `<div class="pills">${pills}<button data-a="newsplit">+ Eigener Split</button></div>`+
  ex.map((e,i)=>{
   const c=chips(e),l=lastEx(e.n),has=f=>c.includes(f);let info='';
@@ -125,12 +129,12 @@ function vLog(){
    const top=done.reduce((a,s)=>score(s)>score(a)?s:a,done[0]);
    const goal=has('m')&&has('z')?'gleiche Distanz schneller':has('kg')&&has('r')?'+2,5 kg oder +1 Rep':has('kg')&&has('m')?'+5 kg oder +10 m':has('z')?'etwas länger':has('m')?'+10 m':has('r')?'+1 Rep':'+2,5 kg';
    info=`<span class="badge">Letztes Mal: ${done.length}x ${show(l,top)}</span><span class="badge">Ziel heute: ${goal}</span>`}
-  return `<div class="card"><div class="row" style="margin:0 0 8px"><h2 style="margin:0">${esc(e.n)}</h2><button class="fix" data-a="delex" data-i="${i}" aria-label="Übung löschen">✕</button></div>
+  return `<div class="card ${e.skip?'skip':''}">${e.skip?'<span class="badge">Ausgelassen / Nicht absolviert</span>':''}<div class="row" style="margin:0 0 8px"><h2 style="margin:0">${esc(e.n)}</h2><button class="fix" data-a="delex" data-i="${i}" aria-label="Übung löschen">✕</button></div>
 <div class="chips">${KEYS.map(f=>`<button class="${has(f)?'act':''}" aria-pressed="${has(f)}" data-a="chip" data-i="${i}" data-v="${f}">${CHIP[f]}</button>`).join('')}</div>${info}
 <div class="set mut" ${cols}><span>Satz</span>${c.map(f=>`<span>${f==='m'?'m':f==='z'?'mm:ss':CHIP[f]}</span>`).join('')}</div>`+
   e.sets.map((s,j)=>`<div class="set ${s.d?'ok':''}" ${cols}><span>${j+1}</span>${c.map(f=>`<input inputmode="${f==='kg'||f==='z'?'decimal':'numeric'}" aria-label="${CHIP[f]}" data-f="${f}" data-i="${i}" data-j="${j}" value="${f==='z'?fmt(s.z):esc(s[f])}">`).join('')}<button class="${s.d?'pg':''}" data-a="done" data-i="${i}" data-j="${j}" aria-label="Satz bestätigen">✓</button><button class="x" data-a="delset" data-i="${i}" data-j="${j}" aria-label="Satz löschen">✕</button></div>`).join('')+
   `<div class="row"><button data-a="addset" data-i="${i}">+ Satz hinzufügen</button></div></div>`}).join('')+
- `<div class="card"><h2>Übung hinzufügen</h2><select id="sel">${lib.map(n=>`<option>${esc(n)}</option>`).join('')}</select><div class="row"><button class="pg" data-a="addex">Hinzufügen</button></div><div class="row"><input id="own" placeholder="Eigene Übung"></div><div class="row"><button class="fix" data-a="own">Speichern</button></div></div>`;
+ `<div class="card"><h2>Übung hinzufügen</h2><div class="row"><select id="sel">${lib.map(n=>`<option>${esc(n)}</option>`).join('')}</select><button class="fix" data-a="delopt" aria-label="Ausgewählte Übung aus der Liste löschen">🗑️</button></div><div class="row"><button class="pg" data-a="addex">Hinzufügen</button></div><div class="row"><input id="own" placeholder="Eigene Übung"></div><div class="row"><button class="fix" data-a="own">Speichern</button></div></div>`;
 }
 function addEx(n){
  const d=train(),l=lastEx(n),c=S.chips[n]||!l?defChips(n):chips(l);S.chips[n]=c;
@@ -209,7 +213,7 @@ function vCal(){
  const d=day();
  return `<h1>Kalender</h1><div class="card"><div class="row" style="margin:0 0 10px"><button class="fix" data-a="month" data-v="-1">&lt;</button><h2 style="text-align:center;margin:0">${new Date(y,m-1).toLocaleDateString('de-DE',{month:'long',year:'numeric'})}</h2><button class="fix" data-a="month" data-v="1">&gt;</button></div><div class="cal">${cells}</div></div>
 <div class="card"><h2>${date(cur).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</h2><p>${d.status==='train'?'Trainingstag '+esc(d.split||''):d.status==='rest'?'Restday':'Kein Status'}</p><p class="mut">Gewicht ${de(d.w)} kg, ${de(d.kcal,0)} kcal, ${de(d.p,0)} g Protein</p>
-${d.status==='train'?(d.ex||[]).map(e=>`<p style="margin-top:8px"><b>${esc(e.n)}</b><br><span class="mut">${e.sets.filter(s=>s.d).map(s=>show(e,s)).join(', ')||'keine Sätze bestätigt'}</span></p>`).join(''):''}
+${d.status==='train'?(d.ex||[]).map(e=>`<p style="margin-top:8px"><b>${esc(e.n)}</b><br><span class="mut">${e.sets.filter(s=>s.d).map(s=>show(e,s)).join(', ')||(e.skip?'Ausgelassen / Nicht absolviert':'keine Sätze bestätigt')}</span></p>`).join(''):''}
 <div class="row"><button data-a="go" data-v="0">Tageswerte bearbeiten</button><button data-a="go" data-v="1">Workout öffnen</button></div></div>
 <div class="card"><h2>Backup</h2><button class="pb wide" data-a="json">JSON exportieren</button><button class="wide" data-a="imp">JSON importieren</button><button class="wide" data-a="csv">CSV für Excel exportieren</button><input type="file" id="file" accept=".json,application/json" hidden></div>`;
 }
@@ -237,6 +241,65 @@ async function imp(file){
  }catch(e){alert('Diese Datei ist kein gültiges Health & Lift Backup.')}
 }
 
+const STATIONS=['Laufen','SkiErg','Sled Push','Sled Pull','Burpee Broad Jumps','Rudergerät','Farmers Carry','Sandbag Lunges','Wall Balls'];
+const ALIAS=[[/sled.?push/,'Sled Push'],[/sled.?pull/,'Sled Pull'],[/burpee|\bbbj\b/,'Burpee Broad Jumps'],[/farmer/,'Farmers Carry'],[/sandbag|lunge/,'Sandbag Lunges'],[/wall.?ball/,'Wall Balls'],[/ski/,'SkiErg'],[/\brow(ing|er)?\b|ruder/,'Rudergerät'],[/\brun(ning|s)?\b|lauf/,'Laufen']];
+const station=n=>ALIAS.find(([re])=>re.test(n.toLowerCase()))?.[1]||n.trim();
+const pick=(o,...k)=>{for(const x of k)if(o[x]!=null&&o[x]!=='')return o[x]};
+const qty=v=>{if(v==null)return;let s=String(v).trim().toLowerCase();if(/^\d{1,3}(\.\d{3})+(\D|$)/.test(s))s=s.replace(/\./g,'');const n=parseFloat(s.replace(',','.'));return n>0?(/km/.test(s)?n*1000:n):undefined};
+const secs=v=>{if(v==null)return;const n=String(v).trim().replace(',','.').split(':').reduce((a,x)=>a*60+parseFloat(x),0);return n>0?Math.round(n):undefined};
+function pDate(v){
+ if(!v)return cur;const s=String(v).trim();let m,y,mo,d;
+ if(/^\d{4}-\d\d-\d\dT.*(Z|[+-]\d\d:?\d\d)$/.test(s))return iso(new Date(s));
+ if(m=s.match(/^(\d{4})-(\d\d?)-(\d\d?)/))[,y,mo,d]=m;else if(m=s.match(/(\d\d?)\.(\d\d?)\.(\d{4}|\d\d)/))[,d,mo,y]=m;else throw Error('Datum nicht lesbar: '+s);
+ if(y<100)y=+y+2000;const r=iso(new Date(y,mo-1,d));if(+r.slice(8)!==+d)throw Error('Ungültiges Datum: '+s);return r;
+}
+function parseHyrox(text){
+ const m=String(text).match(/HYROX_SYNC_START([\s\S]*?)HYROX_SYNC_END/);if(!m)throw Error('Kein Hyrox-Paket gefunden.');
+ const raw=m[1].replace(/^[\s:\-=]+|[\s\-=]+$/g,'');let j;
+ try{j=JSON.parse(raw)}catch(e){try{j=JSON.parse(raw.replace(/[“”„]/g,'"'))}catch(e2){throw Error('Das JSON im Paket ist fehlerhaft.')}}
+ const w=j.workout&&!Array.isArray(j.workout)?j.workout:j;
+ let list=Array.isArray(w)?w:pick(w,'stations','exercises','disziplinen','stationen','results','workout','entries','splits');
+ if(list&&!Array.isArray(list))list=Object.entries(list).map(([name,v])=>({name,...(typeof v==='object'?v:{time:v})}));
+ if(!list)throw Error('Keine Stationen im Paket gefunden.');
+ const found=new Map();
+ for(const x of list){
+  const name=x&&pick(x,'name','station','exercise','disziplin','discipline','uebung','übung');
+  if(!name||x.skipped||x.completed===false||x.done===false)continue;
+  for(const s of Array.isArray(x.sets)?x.sets:[x]){
+   const km=pick(s,'km','distance_km','distanceKm');
+   const set={kg:qty(pick(s,'kg','weight','gewicht','weight_kg','weightKg')),r:qty(pick(s,'reps','r','wiederholungen','repetitions')),
+    m:km!=null?qty(km)*1000||undefined:qty(pick(s,'m','distance','distanz','meters','distance_m','distanceM')),
+    z:secs(pick(s,'time','zeit','duration','dauer','seconds','time_s','timeSeconds'))||(pick(s,'time_ms','timeMs')>0?Math.round(pick(s,'time_ms','timeMs')/1000):undefined)};
+   if(!KEYS.some(k=>set[k]))continue;
+   const n=station(String(name));if(!found.has(n))found.set(n,[]);found.get(n).push({...set,d:true});
+  }
+ }
+ if(!found.size)throw Error('Das Paket enthält keine Werte.');
+ const ex=[...found].map(([n,sets])=>({n,c:KEYS.filter(k=>sets.some(s=>s[k])),sets}));
+ STATIONS.filter(n=>!found.has(n)).forEach(n=>ex.push({n,c:defChips(n),skip:true,sets:[{d:false}]}));
+ return{date:pDate(pick(w,'date','datum','workoutDate','workout_date')??pick(j,'date','datum','workoutDate','workout_date')),ex};
+}
+function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.append(e);setTimeout(()=>e.remove(),3500)}
+function importHyrox(text){
+ try{
+  const{date:k,ex}=parseHyrox(text),old=S.days[k];
+  if(old?.ex?.some(e=>e.sets.some(s=>s.d))&&!confirm('An diesem Tag gibt es schon bestätigte Sätze. Durch den Import ersetzen?'))return false;
+  const from=day();
+  if(k!==cur&&from.split==='Hyrox'&&!from.ex?.some(e=>e.sets.some(s=>s.d))){delete from.split;delete from.ex;delete from.status}
+  cur=k;month=k.slice(0,7);Object.assign(edit(),{status:'train',split:'Hyrox',ex});save();render();
+  toast('Hyrox-Workout vom '+date(k).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})+' erfolgreich übernommen');return true;
+ }catch(e){alert(e.message);return false}
+}
+function manual(){
+ if($('.over'))return;const o=document.createElement('div');o.className='over';
+ o.innerHTML='<div class="card"><h2>Hyrox-Daten einfügen</h2><textarea id="clip" placeholder="HYROX_SYNC_START … HYROX_SYNC_END"></textarea><div class="row"><button data-a="close">Abbrechen</button><button class="pg" data-a="paste">Übernehmen</button></div></div>';
+ document.body.append(o);
+}
+async function readClip(){
+ let t='';try{t=await navigator.clipboard.readText()}catch(e){}
+ if(t.includes('HYROX_SYNC_START'))importHyrox(t);else manual();
+}
+
 function render(){
  $('#app').innerHTML=[vToday,vLog,vStats,vCal][tab]();
  $('#nav').innerHTML=[['☀️','Heute'],['🏋️','Workout-Log'],['📈','Analyse'],['📅','Kalender']].map(([i,t],n)=>`<button class="${n===tab?'on':''}" data-a="tab" data-v="${n}">${i}<br>${t}</button>`).join('');
@@ -261,10 +324,15 @@ document.addEventListener('click',ev=>{
  if(a==='newsplit'){const n=prompt('Name des Splits')?.trim();if(n){if(!SHORT[n]&&!S.splits.includes(n))S.splits.push(n);pickSplit(n)}}
  if(a==='chip'){const e=ex[i],c=chips(e),next=KEYS.filter(f=>f===v?!c.includes(f):c.includes(f));
   if(!next.length)return;e.c=S.chips[e.n]=next;e.sets.forEach(s=>{if(s.d&&!valid(next,s))s.d=false})}
- if(a==='addex')addEx($('#sel').value);
- if(a==='own'){const n=$('#own').value.trim();if(!n)return;const k=day().split||'Individuell';S.custom[k]=[...new Set([...(S.custom[k]||[]),n])];addEx(n)}
- if(a==='done'){const s=ex[i].sets[j];if(!s.d&&!valid(chips(ex[i]),s))return alert('Trag zuerst die Werte für diesen Satz ein.');s.d=!s.d;train()}
- if(a==='all'){let open=0;train().ex.forEach(e=>e.sets.forEach(s=>{s.d=valid(chips(e),s);if(!s.d)open++}));if(open)alert(open+' Sätze ohne Werte bleiben offen.')}
+ if(a==='delopt'){const n=$('#sel').value;if(!n||!confirm(`„${n}“ dauerhaft aus der Übungsliste entfernen? Geloggte Trainings bleiben erhalten.`))return;
+  S.hidden=[...new Set([...S.hidden,n])];for(const k in S.custom)S.custom[k]=S.custom[k].filter(x=>x!==n)}
+ if(a==='addex'&&$('#sel').value)addEx($('#sel').value);
+ if(a==='hyrox')return readClip();
+ if(a==='paste'){if(importHyrox($('#clip').value))$('.over').remove();return}
+ if(a==='close')return $('.over').remove();
+ if(a==='own'){const n=$('#own').value.trim();if(!n)return;S.hidden=S.hidden.filter(x=>x!==n);const k=day().split||'Individuell';S.custom[k]=[...new Set([...(S.custom[k]||[]),n])];addEx(n)}
+ if(a==='done'){const s=ex[i].sets[j];if(!s.d&&!valid(chips(ex[i]),s))return alert('Trag zuerst die Werte für diesen Satz ein.');s.d=!s.d;if(s.d)delete ex[i].skip;train()}
+ if(a==='all'){let open=0;train().ex.filter(e=>!e.skip).forEach(e=>e.sets.forEach(s=>{s.d=valid(chips(e),s);if(!s.d)open++}));if(open)alert(open+' Sätze ohne Werte bleiben offen.')}
  if(a==='addset'){const s=ex[i].sets,l=s.at(-1)||{};s.push(copy(l))}
  if(a==='delset')ex[i].sets.splice(j,1);
  if(a==='delex'){if(!confirm('Übung entfernen?'))return;ex.splice(i,1)}
