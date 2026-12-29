@@ -109,7 +109,7 @@ ${!d.w&&w?'<button class="pb wide" style="margin:8px 0 0" data-a="w" data-v="0">
 <div class="card"><h2>Kalorien (kcal)</h2><input class="big" id="kcal" inputmode="numeric" value="${d.kcal??''}" placeholder="0">
 <div class="bar"><i id="prog" style="width:${Math.min(100,k/S.goal*100)}%"></i></div>
 <div class="row"><span class="mut" id="rest">${rest(k)}</span><span class="mut fix">Ziel</span><input id="goal" inputmode="numeric" value="${S.goal}" style="flex:0 0 90px"></div></div>
-<div class="card row"><span>Protein (g)</span><input id="p" inputmode="numeric" value="${d.p??''}" placeholder="optional"></div>`;
+<div class="card row"><span>Protein (g)</span><input id="p" inputmode="numeric" value="${d.p??''}" placeholder="optional"></div><p class="mut" style="text-align:center">Version 6</p>`;
 }
 const rest=k=>k<=S.goal?`Noch ${de(S.goal-k,0)} kcal`:`${de(k-S.goal,0)} kcal über dem Ziel`;
 
@@ -365,7 +365,7 @@ x.fillRect(0,0,180,180);x.strokeStyle='#10B981';x.lineWidth=14;x.lineCap='round'
 $('#ati').href=c.toDataURL()})();
 render();
 navigator.storage?.persist?.();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
 </script>
 </body>
 </html>
