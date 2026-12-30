@@ -36,6 +36,9 @@ input{text-align:center}
 .chips{display:flex;gap:6px;margin-bottom:8px}.chips button{flex:1 1 auto;min-height:36px;padding:0 6px;font-size:12px;border-radius:18px;color:var(--m);white-space:nowrap}
 .chips .act{background:#10B98133;color:var(--g);box-shadow:inset 0 0 0 1px var(--g)}
 .set input{padding:0 2px}
+.head{display:flex;gap:4px;align-items:center;margin-bottom:8px}.head h2{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}
+.head button{flex:0 0 40px;min-height:40px;padding:0;color:var(--m)}.head button:disabled{opacity:.3}
+.check{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:14px}.check input{width:22px;height:22px;min-height:0;flex:none}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tiles button{height:68px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px}
 .tiles span{font-size:20px;line-height:1}
@@ -89,7 +92,7 @@ const parseT=v=>{v=String(v).trim().replace(/[.,]/g,':');if(!v)return null;const
 const copy=s=>({kg:s.kg,r:s.r,m:s.m,z:s.z,d:false});
 const show=(e,s)=>{const v=on(e,s);return[v.kg!=null&&de(v.kg,2)+' kg',v.r!=null&&de(v.r,0)+' Reps',v.m!=null&&de(v.m,0)+' m',v.z!=null&&fmt(v.z)+' min'].filter(Boolean).join(' · ')||'–'};
 const status=()=>{const a=(day().ex||[]).filter(e=>!e.skip).flatMap(e=>e.sets);return `${a.filter(s=>s.d).length} von ${a.length} Sätzen bestätigt`};
-let S={goal:2500,days:{},splits:[],custom:{},types:{},chips:{},hidden:[]};
+let S={goal:2500,days:{},splits:[],custom:{},types:{},chips:{},hidden:[],ren:{}};
 try{Object.assign(S,JSON.parse(localStorage.getItem('healthlift'))||{})}catch(e){}
 const save=()=>{try{localStorage.setItem('healthlift',JSON.stringify(S))}catch(e){alert('Speichern fehlgeschlagen. Bitte Backup exportieren.')}};
 let tab=0,mode='',dist=0,box=false,from='',to='',cur=iso(new Date()),today=cur,range=30,month=cur.slice(0,7),chartEx='';
@@ -114,7 +117,7 @@ ${!d.w&&w?'<button class="pb wide" style="margin:8px 0 0" data-a="w" data-v="0">
 <div class="card"><h2>Kalorien (kcal)</h2><input class="big" id="kcal" inputmode="numeric" value="${d.kcal??''}" placeholder="0">
 <div class="bar"><i id="prog" style="width:${Math.min(100,k/S.goal*100)}%"></i></div>
 <div class="row"><span class="mut" id="rest">${rest(k)}</span><span class="mut fix">Ziel</span><input id="goal" inputmode="numeric" value="${S.goal}" style="flex:0 0 90px"></div></div>
-<div class="card row"><span>Protein (g)</span><input id="p" inputmode="numeric" value="${d.p??''}" placeholder="optional"></div><p class="mut" style="text-align:center">Version 7</p>`;
+<div class="card row"><span>Protein (g)</span><input id="p" inputmode="numeric" value="${d.p??''}" placeholder="optional"></div><p class="mut" style="text-align:center">Version 8</p>`;
 }
 const rest=k=>k<=S.goal?`Noch ${de(S.goal-k,0)} kcal`:`${de(k-S.goal,0)} kcal über dem Ziel`;
 
@@ -134,7 +137,7 @@ function vLog(){
    const top=done.reduce((a,s)=>score(s)>score(a)?s:a,done[0]);
    const goal=has('m')&&has('z')?'gleiche Distanz schneller':has('kg')&&has('r')?'+2,5 kg oder +1 Rep':has('kg')&&has('m')?'+5 kg oder +10 m':has('z')?'etwas länger':has('m')?'+10 m':has('r')?'+1 Rep':'+2,5 kg';
    info=`<span class="badge">Letztes Mal: ${done.length}x ${show(l,top)}</span><span class="badge">Ziel heute: ${goal}</span>`}
-  return `<div class="card ${e.skip?'skip':''}">${e.skip?'<span class="badge">Ausgelassen / Nicht absolviert</span>':''}<div class="row" style="margin:0 0 8px"><h2 style="margin:0">${esc(e.n)}</h2><button class="fix" data-a="delex" data-i="${i}" aria-label="Übung löschen">✕</button></div>
+  return `<div class="card ${e.skip?'skip':''}">${e.skip?'<span class="badge">Ausgelassen / Nicht absolviert</span>':''}<div class="head"><h2>${esc(e.n)}</h2><button data-a="rename" data-i="${i}" aria-label="Umbenennen">✎</button><button data-a="move" data-i="${i}" data-v="-1" aria-label="Nach oben" ${i?'':'disabled'}>↑</button><button data-a="move" data-i="${i}" data-v="1" aria-label="Nach unten" ${i<ex.length-1?'':'disabled'}>↓</button><button data-a="delex" data-i="${i}" aria-label="Übung löschen">✕</button></div>
 <div class="chips">${KEYS.map(f=>`<button class="${has(f)?'act':''}" aria-pressed="${has(f)}" data-a="chip" data-i="${i}" data-v="${f}">${CHIP[f]}</button>`).join('')}</div>${info}
 <div class="set mut" ${cols}><span>Satz</span>${c.map(f=>`<span>${f==='m'?'m':f==='z'?'mm:ss':CHIP[f]}</span>`).join('')}</div>`+
   e.sets.map((s,j)=>`<div class="set ${s.d?'ok':''}" ${cols}><span>${j+1}</span>${c.map(f=>`<input inputmode="${f==='kg'||f==='z'?'decimal':'numeric'}" aria-label="${CHIP[f]}" data-f="${f}" data-i="${i}" data-j="${j}" value="${f==='z'?fmt(s.z):esc(s[f])}">`).join('')}<button class="${s.d?'pg':''}" data-a="done" data-i="${i}" data-j="${j}" aria-label="Satz bestätigen">✓</button><button class="x" data-a="delset" data-i="${i}" data-j="${j}" aria-label="Satz löschen">✕</button></div>`).join('')+
@@ -177,7 +180,7 @@ function vStats(){
 const chSets=d=>(S.days[d]?.ex||[]).filter(e=>e.n===chartEx).flatMap(e=>e.sets.filter(s=>s.d).map(s=>on(e,s)));
 function metrics(){const a=dates().flatMap(chSets),has=(...f)=>a.some(s=>f.every(k=>s[k]>0));
  return[has('m','z')&&['pace','Pace je '+unit()+' m'],has('m','z')&&['best','Beste Zeit'],has('kg')&&['kg','Max. Gewicht'],has('kg','r')&&['orm','Geschätztes 1RM'],has('z')&&['dur','Dauer gesamt'],has('m')&&['dist','Distanz gesamt'],has('r')&&['reps','Reps gesamt']].filter(Boolean)}
-const unit=()=>chartEx==='Laufen'?1000:['SkiErg','Rudergerät'].includes(chartEx)?500:100;
+const unit=()=>{const n=Object.keys(S.ren).find(k=>S.ren[k]===chartEx)||chartEx;return n==='Laufen'?1000:['SkiErg','Rudergerät'].includes(n)?500:100};
 const distances=()=>[...new Set(dates().flatMap(chSets).filter(s=>s.z&&s.m).map(s=>s.m))].sort((a,b)=>a-b);
 function chart(id,labels,series,bars,line,f2,inv){
  const c=$(id),W=c.clientWidth,H=200,dpr=devicePixelRatio||1,x=c.getContext('2d');
@@ -257,7 +260,7 @@ async function imp(file){
   const ok=j&&typeof j.days==='object'&&Object.entries(j.days).every(([k,d])=>/^\d{4}-\d\d-\d\d$/.test(k)&&d&&(!d.ex||d.ex.every(e=>typeof e.n==='string'&&Array.isArray(e.sets))));
   if(!ok)throw 0;
   if(!confirm('Backup einlesen? Gleiche Tage werden überschrieben.'))return;
-  S={goal:num(j.goal)||S.goal,days:{...S.days,...j.days},splits:[...new Set([...S.splits,...(j.splits||[])])],custom:{...S.custom,...j.custom},types:{...S.types,...j.types},chips:{...S.chips,...j.chips},hidden:[...new Set([...S.hidden,...(j.hidden||[])])]};
+  S={goal:num(j.goal)||S.goal,days:{...S.days,...j.days},splits:[...new Set([...S.splits,...(j.splits||[])])],custom:{...S.custom,...j.custom},types:{...S.types,...j.types},chips:{...S.chips,...j.chips},ren:{...S.ren,...j.ren},hidden:[...new Set([...S.hidden,...(j.hidden||[])])]};
   save();render();alert('Import abgeschlossen.');
  }catch(e){alert('Diese Datei ist kein gültiges Health & Lift Backup.')}
 }
@@ -298,6 +301,7 @@ function parseHyrox(text){
  if(!found.size)throw Error('Das Paket enthält keine Werte.');
  const ex=[...found].map(([n,sets])=>({n,c:KEYS.filter(k=>sets.some(s=>s[k])),sets}));
  STATIONS.filter(n=>!found.has(n)).forEach(n=>ex.push({n,c:defChips(n),skip:true,sets:[{d:false}]}));
+ ex.forEach(e=>{if(S.ren[e.n]){e.n=S.ren[e.n];if(e.skip)e.c=defChips(e.n)}});
  return{date:pDate(pick(w,'date','datum','workoutDate','workout_date')??pick(j,'date','datum','workoutDate','workout_date')),ex};
 }
 function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.append(e);setTimeout(()=>e.remove(),3500)}
@@ -319,6 +323,28 @@ function manual(){
 async function readClip(){
  let t='';try{t=await navigator.clipboard.readText()}catch(e){}
  if(t.includes('HYROX_SYNC_START'))importHyrox(t);else manual();
+}
+
+function renameBox(i){
+ const o=document.createElement('div');o.className='over';
+ o.innerHTML=`<div class="card"><h2>Übung umbenennen</h2><input id="newn" value="${esc(day().ex[i].n)}" aria-label="Neuer Name"><label class="check"><input type="checkbox" id="glob">Überall übernehmen (Historie, Analyse und Dropdown)</label><p class="mut" style="margin-top:6px">Ohne Haken gilt der Name nur für dieses Workout.</p><div class="row"><button data-a="close">Abbrechen</button><button class="pg" data-a="renok" data-i="${i}">Speichern</button></div></div>`;
+ document.body.append(o);
+}
+function rename(i,name,all){
+ const e=day().ex[i],old=e.n;
+ if(!name||name===old)return true;
+ if(!all){e.c=chips(e);e.n=name;return true}
+ if(dates().some(k=>S.days[k].ex?.some(x=>x.n===name))&&!confirm(`„${name}“ gibt es schon. Beide Verläufe zusammenführen?`))return false;
+ const c=S.chips[old]||chips(e);
+ dates().forEach(k=>(S.days[k].ex||[]).forEach(x=>{if(x.n===old){x.c=chips(x);x.n=name}}));
+ const keys=new Set([...Object.keys(LIB).filter(k=>LIB[k].includes(old)),...Object.keys(S.custom),...S.splits,'Individuell',day().split||'Individuell']);
+ keys.forEach(k=>{const l=S.custom[k]||[];if(!LIB[k]?.includes(old)&&!l.includes(old)&&LIB[k])return;S.custom[k]=[...new Set([...l.filter(x=>x!==old),name])]});
+ S.hidden=[...new Set([...S.hidden.filter(x=>x!==name),old])];
+ S.chips[name]=S.chips[name]||c;delete S.chips[old];
+ for(const k in S.ren)if(S.ren[k]===old)S.ren[k]=name;
+ S.ren[old]=name;delete S.ren[name];
+ if(chartEx===old)chartEx=name;
+ return true;
 }
 
 function render(){
@@ -355,6 +381,9 @@ document.addEventListener('click',ev=>{
  if(a==='hyrox')return readClip();
  if(a==='paste'){if(importHyrox($('#clip').value))$('.over').remove();return}
  if(a==='close')return $('.over').remove();
+ if(a==='rename')return renameBox(+i);
+ if(a==='renok'){if(!rename(+i,$('#newn').value.trim(),$('#glob').checked))return;$('.over').remove()}
+ if(a==='move'){const x=+i,y=x+ +v;if(!ex[y])return;[ex[x],ex[y]]=[ex[y],ex[x]]}
  if(a==='own'){const n=$('#own').value.trim();if(!n)return;S.hidden=S.hidden.filter(x=>x!==n);const k=day().split||'Individuell';S.custom[k]=[...new Set([...(S.custom[k]||[]),n])];addEx(n)}
  if(a==='done'){const s=ex[i].sets[j];if(!s.d&&!valid(chips(ex[i]),s))return alert('Trag zuerst die Werte für diesen Satz ein.');s.d=!s.d;if(s.d)delete ex[i].skip;train()}
  if(a==='all'){let open=0;train().ex.filter(e=>!e.skip).forEach(e=>e.sets.forEach(s=>{s.d=valid(chips(e),s);if(!s.d)open++}));if(open)alert(open+' Sätze ohne Werte bleiben offen.')}
