@@ -36,6 +36,11 @@ input{text-align:center}
 .chips{display:flex;gap:6px;margin-bottom:8px}.chips button{flex:1 1 auto;min-height:36px;padding:0 6px;font-size:12px;border-radius:18px;color:var(--m);white-space:nowrap}
 .chips .act{background:#10B98133;color:var(--g);box-shadow:inset 0 0 0 1px var(--g)}
 .set input{padding:0 2px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tiles button{height:68px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px}
+.tiles span{font-size:20px;line-height:1}
+.tiles .blue{background:#3B82F626;color:#93c5fd;box-shadow:inset 0 0 0 1px #3B82F666}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;padding:0 6px;font-size:15px}
 .skip{opacity:.5;border:1px dashed var(--m)}
 .over{position:fixed;inset:0;z-index:20;background:#000d;padding:calc(env(safe-area-inset-top) + 20px) 16px}
 .toast{position:fixed;left:14px;right:14px;bottom:calc(90px + env(safe-area-inset-bottom));z-index:21;background:var(--g);color:#000;padding:14px;border-radius:14px;font-weight:600;text-align:center}
@@ -87,7 +92,7 @@ const status=()=>{const a=(day().ex||[]).filter(e=>!e.skip).flatMap(e=>e.sets);r
 let S={goal:2500,days:{},splits:[],custom:{},types:{},chips:{},hidden:[]};
 try{Object.assign(S,JSON.parse(localStorage.getItem('healthlift'))||{})}catch(e){}
 const save=()=>{try{localStorage.setItem('healthlift',JSON.stringify(S))}catch(e){alert('Speichern fehlgeschlagen. Bitte Backup exportieren.')}};
-let tab=0,mode='',dist=0,cur=iso(new Date()),today=cur,range=30,month=cur.slice(0,7),chartEx='';
+let tab=0,mode='',dist=0,box=false,from='',to='',cur=iso(new Date()),today=cur,range=30,month=cur.slice(0,7),chartEx='';
 
 const day=()=>S.days[cur]||{};
 const edit=()=>S.days[cur]||(S.days[cur]={});
@@ -109,7 +114,7 @@ ${!d.w&&w?'<button class="pb wide" style="margin:8px 0 0" data-a="w" data-v="0">
 <div class="card"><h2>Kalorien (kcal)</h2><input class="big" id="kcal" inputmode="numeric" value="${d.kcal??''}" placeholder="0">
 <div class="bar"><i id="prog" style="width:${Math.min(100,k/S.goal*100)}%"></i></div>
 <div class="row"><span class="mut" id="rest">${rest(k)}</span><span class="mut fix">Ziel</span><input id="goal" inputmode="numeric" value="${S.goal}" style="flex:0 0 90px"></div></div>
-<div class="card row"><span>Protein (g)</span><input id="p" inputmode="numeric" value="${d.p??''}" placeholder="optional"></div><p class="mut" style="text-align:center">Version 6</p>`;
+<div class="card row"><span>Protein (g)</span><input id="p" inputmode="numeric" value="${d.p??''}" placeholder="optional"></div><p class="mut" style="text-align:center">Version 7</p>`;
 }
 const rest=k=>k<=S.goal?`Noch ${de(S.goal-k,0)} kcal`:`${de(k-S.goal,0)} kcal über dem Ziel`;
 
@@ -215,20 +220,36 @@ function vCal(){
 <div class="card"><h2>${date(cur).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</h2><p>${d.status==='train'?'Trainingstag '+esc(d.split||''):d.status==='rest'?'Restday':'Kein Status'}</p><p class="mut">Gewicht ${de(d.w)} kg, ${de(d.kcal,0)} kcal, ${de(d.p,0)} g Protein</p>
 ${d.status==='train'?(d.ex||[]).map(e=>`<p style="margin-top:8px"><b>${esc(e.n)}</b><br><span class="mut">${e.sets.filter(s=>s.d).map(s=>show(e,s)).join(', ')||(e.skip?'Ausgelassen / Nicht absolviert':'keine Sätze bestätigt')}</span></p>`).join(''):''}
 <div class="row"><button data-a="go" data-v="0">Tageswerte bearbeiten</button><button data-a="go" data-v="1">Workout öffnen</button></div></div>
-<div class="card"><h2>Backup</h2><button class="pb wide" data-a="json">JSON exportieren</button><button class="wide" data-a="imp">JSON importieren</button><button class="wide" data-a="csv">CSV für Excel exportieren</button><input type="file" id="file" accept=".json,application/json" hidden></div>`;
+<div class="card"><h2>Backup</h2><div class="tiles">
+<button class="blue" data-a="rangebox" aria-expanded="${box}"><span>🗓️</span>Zeitraum-Export</button>
+<button data-a="json"><span>💾</span>JSON-Backup</button>
+<button data-a="csv"><span>📊</span>CSV-Export</button>
+<button data-a="imp"><span>📥</span>Importieren</button></div>
+${box?`<div class="row"><label class="mut">Von<input type="date" id="from" value="${from}"></label><label class="mut">Bis<input type="date" id="to" value="${to}"></label></div>
+<div class="row"><button data-a="oneday">Nur aktueller Tag (${date(cur).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})})</button></div>
+<div class="row"><button data-a="rjson">Als JSON exportieren</button><button data-a="rcsv">Als CSV exportieren</button></div>`:''}
+<input type="file" id="file" accept=".json,application/json" hidden></div>`;
 }
 async function exportFile(name,text,type){
  const f=new File([text],name,{type});
  if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
-function csv(){
+function csv(keys=dates()){
  const q=v=>{let s=typeof v==='number'?String(v).replace('.',','):String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
  const rows=[['Datum','Status','Split','Gewicht kg','kcal','Protein g','Übung','Felder','Satz','Satz kg','Reps','Distanz m','Zeit Sekunden','Bestätigt']];
- dates().forEach(k=>{const d=S.days[k],base=[k,d.status==='train'?'Training':d.status==='rest'?'Rest':'',d.split,d.w,d.kcal,d.p];
+ keys.forEach(k=>{const d=S.days[k],base=[k,d.status==='train'?'Training':d.status==='rest'?'Rest':'',d.split,d.w,d.kcal,d.p];
   const sets=d.status==='train'?(d.ex||[]).flatMap(e=>e.sets.map((s,j)=>{const v=on(e,s);return[...base,e.n,chips(e).map(f=>CHIP[f]).join(' + '),j+1,v.kg,v.r,v.m,v.z,s.d?'ja':'nein']})):[];
   rows.push(...(sets.length?sets:[base]))});
  return '\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n');
+}
+function exportRange(type){
+ if(!from||!to)return alert('Bitte „Von“ und „Bis“ wählen.');
+ const[a,b]=[from,to].sort(),keys=dates().filter(k=>k>=a&&k<=b&&Object.keys(S.days[k]).length);
+ if(!keys.length)return alert('In diesem Zeitraum gibt es keine Einträge.');
+ const name=`health-lift-${a}${a===b?'':'_bis_'+b}.${type}`;
+ if(type==='csv')return exportFile(name,csv(keys),'text/csv');
+ exportFile(name,JSON.stringify({days:Object.fromEntries(keys.map(k=>[k,S.days[k]]))},null,1),'application/json');
 }
 async function imp(file){
  try{
@@ -236,7 +257,7 @@ async function imp(file){
   const ok=j&&typeof j.days==='object'&&Object.entries(j.days).every(([k,d])=>/^\d{4}-\d\d-\d\d$/.test(k)&&d&&(!d.ex||d.ex.every(e=>typeof e.n==='string'&&Array.isArray(e.sets))));
   if(!ok)throw 0;
   if(!confirm('Backup einlesen? Gleiche Tage werden überschrieben.'))return;
-  S={goal:num(j.goal)||S.goal,days:{...S.days,...j.days},splits:[...new Set([...S.splits,...(j.splits||[])])],custom:{...S.custom,...j.custom},types:{...S.types,...j.types},chips:{...S.chips,...j.chips}};
+  S={goal:num(j.goal)||S.goal,days:{...S.days,...j.days},splits:[...new Set([...S.splits,...(j.splits||[])])],custom:{...S.custom,...j.custom},types:{...S.types,...j.types},chips:{...S.chips,...j.chips},hidden:[...new Set([...S.hidden,...(j.hidden||[])])]};
   save();render();alert('Import abgeschlossen.');
  }catch(e){alert('Diese Datei ist kein gültiges Health & Lift Backup.')}
 }
@@ -311,6 +332,10 @@ document.addEventListener('click',ev=>{
  if(a==='json')return exportFile(`health-lift-${today}.json`,JSON.stringify(S,null,1),'application/json');
  if(a==='csv')return exportFile(`health-lift-${today}.csv`,csv(),'text/csv');
  if(a==='imp')return $('#file').click();
+ if(a==='rjson')return exportRange('json');
+ if(a==='rcsv')return exportRange('csv');
+ if(a==='rangebox'){box=!box;if(box&&!from)from=to=cur}
+ if(a==='oneday')from=to=cur;
  if(a==='tab'||a==='go'){tab=+v;scrollTo(0,0)}
  if(a==='nav')cur=add(cur,+v);
  if(a==='today')cur=today;
@@ -350,6 +375,8 @@ document.addEventListener('input',ev=>{
 });
 document.addEventListener('change',ev=>{
  const t=ev.target;
+ if(t.id==='from')from=t.value;
+ if(t.id==='to')to=t.value;
  if(t.id==='chex'){chartEx=t.value;mode='';render()}
  if(t.id==='chdist'){dist=+t.value;drawAll()}
  if(t.dataset.f==='z')t.value=fmt(parseT(t.value));
